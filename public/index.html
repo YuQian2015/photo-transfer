@@ -1,0 +1,717 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>照片传输 - Gallery</title>
+  <style>
+    :root {
+      --bg: #0f0f13;
+      --surface: #1a1a24;
+      --surface2: #22222e;
+      --accent: #667eea;
+      --accent2: #764ba2;
+      --text: #e8e8ef;
+      --text2: #8888a0;
+      --radius: 12px;
+    }
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Inter, Roboto, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      min-height: 100vh;
+      overflow-x: hidden;
+    }
+
+    /* ===== Top Bar ===== */
+    .topbar {
+      position: sticky; top: 0; z-index: 100;
+      background: rgba(15,15,19,0.85);
+      backdrop-filter: blur(20px) saturate(1.5);
+      -webkit-backdrop-filter: blur(20px) saturate(1.5);
+      border-bottom: 1px solid rgba(255,255,255,0.06);
+      padding: 12px 24px;
+      display: flex; align-items: center; justify-content: space-between; gap: 16px;
+    }
+    .topbar .brand {
+      display: flex; align-items: center; gap: 10px;
+      font-weight: 700; font-size: 1.2em;
+    }
+    .topbar .brand span { background: linear-gradient(135deg,var(--accent),var(--accent2)); -webkit-background-clip: text; -webkit-text-fill-color: transparent; }
+    .topbar-actions { display: flex; gap: 8px; align-items: center; }
+    .btn {
+      padding: 8px 16px; border: none; border-radius: 8px;
+      font-size: 0.85em; font-weight: 500; cursor: pointer;
+      transition: all 0.15s; display: inline-flex; align-items: center; gap: 6px;
+    }
+    .btn-accent {
+      background: linear-gradient(135deg,var(--accent),var(--accent2)); color: #fff;
+    }
+    .btn-accent:hover { box-shadow: 0 4px 20px rgba(102,126,234,0.4); transform: translateY(-1px); }
+    .btn-ghost { background: var(--surface2); color: var(--text); }
+    .btn-ghost:hover { background: #2a2a38; }
+    .file-count { color: var(--text2); font-size: 0.85em; }
+
+    /* ===== QR Popup ===== */
+    .qr-popup {
+      display: none; position: fixed; top: 60px; right: 24px; z-index: 200;
+      background: var(--surface); border-radius: 16px; padding: 24px;
+      box-shadow: 0 20px 60px rgba(0,0,0,0.6); text-align: center;
+      border: 1px solid rgba(255,255,255,0.08);
+    }
+    .qr-popup.open { display: block; }
+    .qr-popup h3 { font-size: 1em; margin-bottom: 14px; color: var(--text2); }
+    .qr-popup img { border-radius: 10px; }
+    .qr-popup .url { font-size: 0.78em; color: var(--text2); margin-top: 12px; word-break: break-all; max-width: 220px; }
+
+    /* ===== Masonry Gallery ===== */
+    .gallery-wrapper { padding: 16px; }
+    .gallery {
+      column-count: 5; column-gap: 10px;
+    }
+    @media(max-width:1400px){.gallery{column-count:4;}}
+    @media(max-width:1100px){.gallery{column-count:3;}}
+    @media(max-width:750px){.gallery{column-count:2;}}
+
+    .gallery-item {
+      break-inside: avoid; margin-bottom: 10px;
+      position: relative; border-radius: var(--radius); overflow: hidden;
+      cursor: pointer; background: var(--surface);
+      transition: transform 0.2s, box-shadow 0.2s;
+      /* 性能优化 */
+      will-change: transform;
+      contain: layout paint;
+    }
+    .gallery-item:hover {
+      transform: translateY(-4px) scale(1.01);
+      box-shadow: 0 12px 40px rgba(0,0,0,0.5);
+    }
+    .gallery-item img, .gallery-item video {
+      width: 100%; display: block;
+      background: var(--surface2);
+    }
+    .gallery-item .overlay {
+      position: absolute; bottom: 0; left: 0; right: 0;
+      padding: 30px 10px 10px;
+      background: linear-gradient(transparent, rgba(0,0,0,0.85));
+      opacity: 0; transition: opacity 0.2s;
+      font-size: 0.75em;
+    }
+    .gallery-item:hover .overlay { opacity: 1; }
+    .overlay .fname { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .overlay .fmeta { color: rgba(255,255,255,0.6); margin-top: 2px; }
+    .gallery-item .badges {
+      position: absolute; top: 8px; left: 8px; display: flex; gap: 4px;
+    }
+    .badge {
+      font-size: 0.6em; padding: 2px 6px; border-radius: 4px;
+      backdrop-filter: blur(10px); font-weight: 600;
+    }
+    .badge-gps { background: rgba(76,175,80,0.85); color: #fff; }
+    .badge-exif { background: rgba(102,126,234,0.85); color: #fff; }
+    .badge-video { background: rgba(255,152,0,0.85); color: #fff; }
+    .gallery-item .del-btn {
+      position: absolute; top: 8px; right: 8px;
+      width: 26px; height: 26px; border-radius: 50%;
+      background: rgba(255,59,48,0.85); color: #fff; border: none;
+      font-size: 1.1em; cursor: pointer;
+      display: flex; align-items: center; justify-content: center;
+      opacity: 0; transition: opacity 0.15s;
+    }
+    .gallery-item:hover .del-btn { opacity: 1; }
+    .gallery-item .file-icon-box {
+      display: flex; align-items: center; justify-content: center;
+      min-height: 160px; font-size: 3em; color: var(--text2);
+    }
+
+    .empty-state {
+      text-align: center; padding: 120px 20px; color: var(--text2);
+    }
+    .empty-state .icon { font-size: 4em; margin-bottom: 16px; }
+
+    /* ===== Detail Modal ===== */
+    .modal-bg {
+      display: none; position: fixed; inset: 0; z-index: 500;
+      background: rgba(0,0,0,0.9);
+      overflow-y: auto;
+    }
+    .modal-bg.open { display: block; }
+    .modal-inner {
+      max-width: 1200px; margin: 0 auto; padding: 24px 16px;
+      display: grid; grid-template-columns: 1fr 420px; gap: 20px;
+      align-items: start; min-height: 100vh;
+    }
+    @media(max-width:960px){ .modal-inner { grid-template-columns: 1fr; } }
+    .modal-close {
+      position: fixed; top: 12px; right: 20px;
+      font-size: 2em; color: #fff; background: none; border: none; cursor: pointer; z-index: 501;
+    }
+    .modal-close:hover { transform: scale(1.15); }
+    .modal-media { text-align: center; padding-top: 20px; }
+    .modal-media img {
+      max-width: 100%; max-height: 82vh; border-radius: 10px;
+      box-shadow: 0 10px 50px rgba(0,0,0,0.6);
+      user-select: none;
+    }
+    .modal-media video { max-width: 100%; max-height: 82vh; border-radius: 10px; }
+    .modal-actions { margin-top: 14px; display: flex; gap: 10px; justify-content: center; }
+    .modal-actions a, .modal-actions button {
+      padding: 9px 22px; border-radius: 20px; font-size: 0.85em; font-weight: 500;
+      text-decoration: none; cursor: pointer; border: none; transition: transform 0.15s;
+    }
+    .modal-actions a { background: #fff; color: #222; }
+    .modal-actions button { background: #ff3b30; color: #fff; }
+    .modal-actions a:hover, .modal-actions button:hover { transform: translateY(-2px); }
+
+    /* Info Panel */
+    .info-panel {
+      background: rgba(255,255,255,0.05); border-radius: 14px;
+      padding: 20px; max-height: 92vh; overflow-y: auto;
+      border: 1px solid rgba(255,255,255,0.06);
+    }
+    .info-panel::-webkit-scrollbar { width: 5px; }
+    .info-panel::-webkit-scrollbar-thumb { background: rgba(255,255,255,0.15); border-radius: 3px; }
+    .info-panel h3 { font-size: 1.1em; margin-bottom: 16px; padding-bottom: 10px; border-bottom: 1px solid rgba(255,255,255,0.1); }
+
+    .info-section { margin-bottom: 16px; }
+    .info-section-title {
+      font-size: 0.7em; text-transform: uppercase; letter-spacing: 1.2px;
+      color: var(--text2); margin-bottom: 8px; display: flex; align-items: center; gap: 6px;
+      cursor: pointer; user-select: none;
+    }
+    .info-section-title::after {
+      content: '▾'; margin-left: auto; transition: transform 0.2s; font-size: 1.2em;
+    }
+    .info-section-title.collapsed::after { transform: rotate(-90deg); }
+    .info-section-body { overflow: hidden; transition: max-height 0.3s; }
+    .info-section-body.collapsed { max-height: 0 !important; }
+
+    .info-row {
+      display: flex; justify-content: space-between; padding: 5px 0;
+      font-size: 0.82em; border-bottom: 1px solid rgba(255,255,255,0.04);
+      gap: 12px;
+    }
+    .info-row .label { color: var(--text2); flex-shrink: 0; }
+    .info-row .value { text-align: right; word-break: break-word; max-width: 65%; }
+
+    .map-box {
+      margin-top: 10px; border-radius: 10px; overflow: hidden; height: 180px; background: #111;
+    }
+    .map-box iframe { width: 100%; height: 100%; border: none; }
+    .map-links { margin-top: 6px; font-size: 0.78em; }
+    .map-links a { color: #7ecfff; text-decoration: none; margin-right: 14px; }
+    .map-links a:hover { text-decoration: underline; }
+    .gps-box {
+      font-family: 'SF Mono','Fira Code',monospace; font-size: 0.82em;
+      background: rgba(0,0,0,0.3); padding: 8px 10px; border-radius: 8px; margin-top: 6px;
+    }
+
+    .no-data { text-align: center; padding: 24px; color: var(--text2); font-size: 0.9em; }
+    .spinner {
+      width: 24px; height: 24px; border: 3px solid rgba(255,255,255,0.15);
+      border-top-color: var(--accent); border-radius: 50%;
+      animation: spin 0.7s linear infinite; margin: 30px auto;
+    }
+    @keyframes spin { to { transform: rotate(360deg); } }
+
+    /* raw tags table */
+    .raw-tags-table {
+      width: 100%; font-size: 0.75em; border-collapse: collapse; margin-top: 6px;
+    }
+    .raw-tags-table tr { border-bottom: 1px solid rgba(255,255,255,0.04); }
+    .raw-tags-table td { padding: 3px 0; vertical-align: top; }
+    .raw-tags-table td:first-child { color: var(--text2); width: 45%; word-break: break-all; padding-right: 8px; }
+    .raw-tags-table td:last-child { word-break: break-word; }
+    .raw-search {
+      width: 100%; padding: 6px 10px; border: 1px solid rgba(255,255,255,0.1);
+      border-radius: 6px; background: rgba(0,0,0,0.3); color: var(--text);
+      font-size: 0.82em; margin-bottom: 6px; outline: none;
+    }
+    .raw-search::placeholder { color: var(--text2); }
+  </style>
+</head>
+<body>
+  <!-- Top Bar -->
+  <div class="topbar">
+    <div class="brand">📷 <span>Photo Transfer</span></div>
+    <div class="topbar-actions">
+      <span class="file-count" id="fileCount"></span>
+      <button class="btn btn-ghost" onclick="loadFiles()">🔄 刷新</button>
+      <button class="btn btn-ghost" onclick="location.href='/setup.html'">⚙️ 设置</button>
+      <button class="btn btn-accent" onclick="toggleQR()">📱 扫码上传</button>
+    </div>
+  </div>
+
+  <!-- QR Popup -->
+  <div class="qr-popup" id="qrPopup">
+    <h3>手机扫码上传</h3>
+    <div id="qrcode"></div>
+    <div class="url" id="qrUrl"></div>
+  </div>
+
+  <!-- Gallery -->
+  <div class="gallery-wrapper">
+    <div class="gallery" id="gallery">
+      <div class="empty-state"><div class="icon">📭</div><p>还没有上传的文件<br>点击右上角「扫码上传」开始</p></div>
+    </div>
+  </div>
+
+  <!-- Detail Modal -->
+  <div class="modal-bg" id="modal">
+    <button class="modal-close" onclick="closeModal()">&times;</button>
+    <div class="modal-inner">
+      <div class="modal-media" id="modalMedia"></div>
+      <div class="info-panel">
+        <h3>📋 文件详情</h3>
+        <div id="infoContent"><div class="spinner"></div></div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+  // ===== State =====
+  const exifCache = {};
+  let allFiles = [];
+  let qrOpen = false;
+
+  // ===== QR =====
+  async function loadQR() {
+    try {
+      const r = await fetch('/api/qrcode');
+      const d = await r.json();
+      document.getElementById('qrcode').innerHTML = `<img src="${d.qrcode}" width="200">`;
+      document.getElementById('qrUrl').textContent = d.url;
+    } catch(e) {}
+  }
+  function toggleQR() {
+    qrOpen = !qrOpen;
+    document.getElementById('qrPopup').classList.toggle('open', qrOpen);
+  }
+  document.addEventListener('click', e => {
+    const popup = document.getElementById('qrPopup');
+    if (qrOpen && !popup.contains(e.target) && !e.target.closest('.btn-accent')) {
+      qrOpen = false; popup.classList.remove('open');
+    }
+  });
+
+  // ===== Load Files =====
+  async function loadFiles() {
+    try {
+      const r = await fetch('/api/files');
+      const d = await r.json();
+      allFiles = d.files;
+      renderGallery();
+      document.getElementById('fileCount').textContent = `${allFiles.length} 个文件`;
+    } catch(e) {
+      console.error(e);
+    }
+  }
+
+  // ===== Render Gallery =====
+  function renderGallery() {
+    const g = document.getElementById('gallery');
+    if (allFiles.length === 0) {
+      g.innerHTML = '<div class="empty-state"><div class="icon">📭</div><p>还没有上传的文件<br>点击右上角「扫码上传」开始</p></div>';
+      return;
+    }
+    // 使用 DocumentFragment 提高渲染性能
+    const frag = document.createDocumentFragment();
+    allFiles.forEach((f, i) => {
+      const div = document.createElement('div');
+      div.className = 'gallery-item';
+      div.setAttribute('data-idx', i);
+      div.onclick = () => openDetail(i);
+
+      const esc = f.filename.replace(/'/g, "\\'");
+      let media = '';
+      if (f.isImage) {
+        // 使用 webp 缩略图、原图 fallback
+        const src = (f.thumbs && f.thumbs.md) ? f.thumbs.md : f.path;
+        media = `<img loading="lazy" decoding="async" src="${src}" alt="">`;
+      } else if (f.isVideo) {
+        media = `<video src="${f.path}" muted preload="metadata"></video>`;
+      } else {
+        media = `<div class="file-icon-box">📄</div>`;
+      }
+
+      let badges = '';
+      if (f.isVideo) badges += `<span class="badge badge-video">🎬 视频</span>`;
+
+      div.innerHTML = `
+        ${media}
+        <div class="badges" id="badges-${i}">${badges}</div>
+        <div class="overlay">
+          <div class="fname">${f.filename.substring(14)}</div>
+          <div class="fmeta">${fmtSize(f.size)}</div>
+        </div>
+        <button class="del-btn" onclick="event.stopPropagation();delFile('${esc}')">&times;</button>
+      `;
+      frag.appendChild(div);
+    });
+    g.innerHTML = '';
+    g.appendChild(frag);
+
+    // 异步加载 EXIF badges
+    allFiles.forEach((f, i) => {
+      if (/\.(jpg|jpeg|tiff?|png|webp|heic|heif|avif)$/i.test(f.filename)) {
+        loadBadge(f.filename, i);
+      }
+    });
+  }
+
+  async function loadBadge(fn, idx) {
+    try {
+      const exif = await getExif(fn);
+      if (!exif) return;
+      const el = document.getElementById('badges-' + idx);
+      if (!el) return;
+      if (exif.gps) {
+        el.innerHTML += `<span class="badge badge-gps">📍 GPS</span>`;
+      }
+      if (exif.dateTime?.original || exif.camera?.make) {
+        el.innerHTML += `<span class="badge badge-exif">EXIF</span>`;
+      }
+    } catch(e) {}
+  }
+
+  async function getExif(fn) {
+    if (exifCache[fn]) return exifCache[fn];
+    const r = await fetch(`/api/exif/${encodeURIComponent(fn)}`);
+    const d = await r.json();
+    if (d.exif) exifCache[fn] = d.exif;
+    return d.exif;
+  }
+
+  function fmtSize(b) {
+    if (b < 1024) return b + ' B';
+    if (b < 1048576) return (b/1024).toFixed(1) + ' KB';
+    if (b < 1073741824) return (b/1048576).toFixed(1) + ' MB';
+    return (b/1073741824).toFixed(2) + ' GB';
+  }
+
+  function fmtDT(s) {
+    if (!s) return null;
+    // ExifReader might return "2025:01:15 12:30:45" or ISO string
+    const d = new Date(s.replace(/^(\d{4}):(\d{2}):(\d{2})/, '$1-$2-$3'));
+    if (isNaN(d)) return s;
+    return d.toLocaleString('zh-CN', { year:'numeric',month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit',second:'2-digit',hour12:false });
+  }
+
+  // ===== Detail Modal =====
+  let currentIdx = -1;
+
+  async function openDetail(idx) {
+    const f = allFiles[idx];
+    if (!f) return;
+    currentIdx = idx;
+    const modal = document.getElementById('modal');
+    const media = document.getElementById('modalMedia');
+    const info = document.getElementById('infoContent');
+
+    if (f.isImage) {
+      media.innerHTML = `<img src="${f.path}">
+        <div class="modal-actions">
+          <a href="${f.path}" download>⬇️ 下载原图</a>
+          <button onclick="closeModal();delFile('${f.filename.replace(/'/g,"\\'")}')">🗑️ 删除</button>
+        </div>`;
+    } else if (f.isVideo) {
+      media.innerHTML = `<video src="${f.path}" controls autoplay></video>
+        <div class="modal-actions">
+          <a href="${f.path}" download>⬇️ 下载</a>
+          <button onclick="closeModal();delFile('${f.filename.replace(/'/g,"\\'")}')">🗑️ 删除</button>
+        </div>`;
+    } else {
+      media.innerHTML = `<div style="font-size:5em;padding:80px">📄</div>
+        <div class="modal-actions">
+          <a href="${f.path}" download>⬇️ 下载</a>
+          <button onclick="closeModal();delFile('${f.filename.replace(/'/g,"\\'")}')">🗑️ 删除</button>
+        </div>`;
+    }
+
+    info.innerHTML = '<div class="spinner"></div>';
+    modal.classList.add('open');
+    document.body.style.overflow = 'hidden';
+
+    // Load EXIF
+    let exif = null;
+    try { exif = await getExif(f.filename); } catch(e) {}
+    info.innerHTML = renderInfo(f, exif);
+
+    // Wire up collapsible sections
+    info.querySelectorAll('.info-section-title').forEach(title => {
+      title.addEventListener('click', () => {
+        title.classList.toggle('collapsed');
+        title.nextElementSibling.classList.toggle('collapsed');
+      });
+    });
+  }
+
+  function closeModal() {
+    document.getElementById('modal').classList.remove('open');
+    document.body.style.overflow = '';
+    document.getElementById('modalMedia').innerHTML = '';
+    currentIdx = -1;
+  }
+
+  // keyboard nav
+  document.addEventListener('keydown', e => {
+    if (!document.getElementById('modal').classList.contains('open')) return;
+    if (e.key === 'Escape') closeModal();
+    if (e.key === 'ArrowRight' && currentIdx < allFiles.length - 1) openDetail(currentIdx + 1);
+    if (e.key === 'ArrowLeft' && currentIdx > 0) openDetail(currentIdx - 1);
+  });
+  document.getElementById('modal').addEventListener('click', e => {
+    if (e.target.id === 'modal') closeModal();
+  });
+
+  // ===== Render Info Panel =====
+  function renderInfo(file, exif) {
+    const origName = file.filename.substring(14);
+    const uploadDt = new Date(parseInt(file.filename.substring(0, 13)));
+    let h = '';
+
+    // -- File Info --
+    h += section('📄 文件信息', [
+      row('文件名', origName),
+      row('大小', fmtSize(file.size)),
+      row('上传时间', uploadDt.toLocaleString('zh-CN')),
+      exif?.size?.width && exif?.size?.height ? row('尺寸', `${exif.size.width} × ${exif.size.height} px`) : '',
+      file.thumbs?.width && file.thumbs?.height ? row('原始尺寸', `${file.thumbs.width} × ${file.thumbs.height} px`) : '',
+    ]);
+
+    if (!exif) {
+      if (file.isVideo) {
+        h += '<div class="no-data">🎥 视频文件暂不支持 EXIF 解析</div>';
+      } else if (file.isImage) {
+        h += '<div class="no-data">📷 未检测到 EXIF 信息</div>';
+      }
+      return h;
+    }
+
+    // -- DateTime --
+    const dt = exif.dateTime || {};
+    const dtRows = [
+      dt.original && row('拍摄时间', fmtDT(dt.original)),
+      dt.digitized && row('数字化时间', fmtDT(dt.digitized)),
+      dt.modified && row('修改时间', fmtDT(dt.modified)),
+      dt.offsetOriginal && row('时区偏移', dt.offsetOriginal),
+      dt.subsecOriginal && row('亚秒', dt.subsecOriginal),
+    ].filter(Boolean);
+    if (dtRows.length) h += section('🕐 时间信息', dtRows);
+
+    // -- GPS --
+    if (exif.gps) {
+      const g = exif.gps;
+      let gpsHtml = `<div class="gps-box">📌 ${g.latitude.toFixed(6)}°, ${g.longitude.toFixed(6)}°`;
+      if (g.altitude !== null) gpsHtml += ` &nbsp;🏔️ ${g.altitude.toFixed(1)}m`;
+      gpsHtml += '</div>';
+      gpsHtml += `<div class="map-box"><iframe loading="lazy" src="https://www.openstreetmap.org/export/embed.html?bbox=${g.longitude-0.008},${g.latitude-0.006},${g.longitude+0.008},${g.latitude+0.006}&layer=mapnik&marker=${g.latitude},${g.longitude}"></iframe></div>`;
+      gpsHtml += `<div class="map-links">
+        <a href="https://www.openstreetmap.org/?mlat=${g.latitude}&mlon=${g.longitude}#map=16/${g.latitude}/${g.longitude}" target="_blank">🗺️ OpenStreetMap</a>
+        <a href="https://www.google.com/maps?q=${g.latitude},${g.longitude}" target="_blank">🌐 Google</a>
+      </div>`;
+      const gpsRows = [
+        g.speed !== null && row('速度', `${g.speed} ${g.speedRef || ''}`),
+        g.direction !== null && row('方向', `${g.direction}° ${g.directionRef || ''}`),
+        g.hPositioningError !== null && row('定位误差', `${g.hPositioningError}m`),
+        g.dateStamp && row('GPS日期', g.dateStamp),
+        g.timeStamp && row('GPS时间', g.timeStamp),
+        g.processingMethod && row('定位方式', g.processingMethod),
+        g.altitudeRef && row('海拔基准', g.altitudeRef),
+      ].filter(Boolean);
+      h += `<div class="info-section">
+        <div class="info-section-title">📍 拍摄位置</div>
+        <div class="info-section-body">${gpsHtml}${gpsRows.join('')}</div>
+      </div>`;
+    }
+
+    // -- Camera --
+    const cam = exif.camera || {};
+    const camRows = [
+      cam.make && row('厂商', cam.make),
+      cam.model && row('型号', cam.model),
+      cam.software && row('软件', cam.software),
+      cam.bodySerialNumber && row('机身序列号', cam.bodySerialNumber),
+      cam.cameraOwner && row('所有者', cam.cameraOwner),
+      cam.artist && row('作者', cam.artist),
+      cam.copyright && row('版权', cam.copyright),
+      cam.uniqueCameraModel && row('唯一型号', cam.uniqueCameraModel),
+    ].filter(Boolean);
+    if (camRows.length) h += section('📷 设备信息', camRows);
+
+    // -- Lens --
+    const lens = exif.lens || {};
+    const lensRows = [
+      lens.make && row('镜头厂商', lens.make),
+      lens.model && row('镜头型号', lens.model),
+      lens.serialNumber && row('镜头序列号', lens.serialNumber),
+      lens.spec && row('镜头规格', lens.spec),
+    ].filter(Boolean);
+    if (lensRows.length) h += section('🔭 镜头信息', lensRows);
+
+    // -- Exposure --
+    const exp = exif.exposure || {};
+    const expRows = [
+      exp.fNumber && row('光圈', `f/${exp.fNumber}`),
+      exp.exposureTimeDesc && row('快门', exp.exposureTimeDesc),
+      exp.iso && row('ISO', exp.iso),
+      exp.focalLength && row('焦距', `${exp.focalLength}mm` + (exp.focalLength35mm ? ` (35mm等效: ${exp.focalLength35mm}mm)` : '')),
+      exp.maxAperture && row('最大光圈', `f/${exp.maxAperture.toFixed(1)}`),
+      exp.exposureBias != null && row('曝光补偿', `${exp.exposureBias >= 0 ? '+' : ''}${exp.exposureBias} EV`),
+      exp.exposureProgram && row('曝光程序', exp.exposureProgram),
+      exp.exposureMode && row('曝光模式', exp.exposureMode),
+      exp.meteringMode && row('测光模式', exp.meteringMode),
+      exp.flash && row('闪光灯', exp.flash),
+      exp.sceneCaptureType && row('场景类型', exp.sceneCaptureType),
+      exp.sceneType && row('场景', exp.sceneType),
+      exp.sensingMethod && row('感光方式', exp.sensingMethod),
+      exp.lightSource && row('光源', exp.lightSource),
+      exp.subjectDistance && row('对焦距离', `${exp.subjectDistance}m`),
+      exp.subjectDistanceRange && row('距离范围', exp.subjectDistanceRange),
+      exp.digitalZoom && row('数码变焦', `${exp.digitalZoom}x`),
+      exp.brightness != null && row('亮度', exp.brightness),
+      exp.gainControl && row('增益控制', exp.gainControl),
+      exp.contrast && row('对比度', exp.contrast),
+      exp.saturation && row('饱和度', exp.saturation),
+      exp.sharpness && row('锐度', exp.sharpness),
+    ].filter(Boolean);
+    if (expRows.length) h += section('⚙️ 曝光参数', expRows);
+
+    // -- Color --
+    const clr = exif.color || {};
+    const clrRows = [
+      clr.whiteBalance && row('白平衡', clr.whiteBalance),
+      clr.colorSpace && row('色彩空间', clr.colorSpace),
+      clr.orientation && row('方向', clr.orientation),
+      clr.xResolution && row('X分辨率', `${clr.xResolution} ${clr.resolutionUnit || ''}`),
+      clr.yResolution && row('Y分辨率', `${clr.yResolution} ${clr.resolutionUnit || ''}`),
+      clr.compression && row('压缩方式', clr.compression),
+      clr.imageDescription && row('图片描述', clr.imageDescription),
+      clr.yCbCrPositioning && row('YCbCr定位', clr.yCbCrPositioning),
+    ].filter(Boolean);
+    if (clrRows.length) h += section('🎨 色彩 / 图像', clrRows);
+
+    // -- Advanced --
+    const adv = exif.advanced || {};
+    const advRows = [
+      adv.exifVersion && row('EXIF版本', adv.exifVersion),
+      adv.flashpixVersion && row('FlashPix版本', adv.flashpixVersion),
+      adv.interopIndex && row('互操作索引', adv.interopIndex),
+      adv.userComment && row('用户备注', adv.userComment),
+      adv.imageUniqueID && row('唯一ID', adv.imageUniqueID),
+      adv.sensitivityType && row('感光类型', adv.sensitivityType),
+      adv.makerNote && row('厂商数据', adv.makerNote),
+    ].filter(Boolean);
+    if (advRows.length) h += section('🔧 高级信息', advRows);
+
+    // -- IPTC --
+    const iptcObj = exif.iptc || {};
+    const iptcRows = [
+      iptcObj.headline && row('标题', iptcObj.headline),
+      iptcObj.caption && row('说明', iptcObj.caption),
+      iptcObj.byline && row('作者', iptcObj.byline),
+      iptcObj.credit && row('署名', iptcObj.credit),
+      iptcObj.copyrightNotice && row('版权', iptcObj.copyrightNotice),
+      iptcObj.source && row('来源', iptcObj.source),
+      iptcObj.keywords && row('关键词', iptcObj.keywords),
+      iptcObj.city && row('城市', iptcObj.city),
+      iptcObj.subLocation && row('地点', iptcObj.subLocation),
+      iptcObj.state && row('省/州', iptcObj.state),
+      iptcObj.country && row('国家', iptcObj.country),
+      iptcObj.category && row('类别', iptcObj.category),
+      iptcObj.dateCreated && row('创建日期', iptcObj.dateCreated),
+      iptcObj.objectName && row('对象名', iptcObj.objectName),
+      iptcObj.urgency && row('紧急度', iptcObj.urgency),
+    ].filter(Boolean);
+    if (iptcRows.length) h += section('📰 IPTC 信息', iptcRows);
+
+    // -- XMP --
+    const xmpObj = exif.xmp || {};
+    const xmpRows = [
+      xmpObj.title && row('标题', xmpObj.title),
+      xmpObj.description && row('描述', xmpObj.description),
+      xmpObj.creator && row('创建者', xmpObj.creator),
+      xmpObj.subject && row('主题', xmpObj.subject),
+      xmpObj.rating && row('评分', '⭐'.repeat(parseInt(xmpObj.rating) || 0)),
+      xmpObj.label && row('标签', xmpObj.label),
+      xmpObj.createDate && row('创建日期', xmpObj.createDate),
+      xmpObj.modifyDate && row('修改日期', xmpObj.modifyDate),
+      xmpObj.creatorTool && row('创建工具', xmpObj.creatorTool),
+      xmpObj.rights && row('权利', xmpObj.rights),
+      xmpObj.format && row('格式', xmpObj.format),
+    ].filter(Boolean);
+    if (xmpRows.length) h += section('📦 XMP 信息', xmpRows);
+
+    // -- All Raw Tags (collapsible, searchable) --
+    const rawTags = exif.allTags || {};
+    const rawKeys = Object.keys(rawTags);
+    if (rawKeys.length > 0) {
+      let rawHtml = `<div class="info-section">
+        <div class="info-section-title collapsed">🏷️ 全部原始标签 (${rawKeys.length})</div>
+        <div class="info-section-body collapsed">
+          <input class="raw-search" placeholder="搜索标签..." oninput="filterRawTags(this)">
+          <table class="raw-tags-table" id="rawTagsTable">`;
+      rawKeys.sort().forEach(k => {
+        const v = String(rawTags[k]).substring(0, 200);
+        rawHtml += `<tr><td>${escHtml(k)}</td><td>${escHtml(v)}</td></tr>`;
+      });
+      rawHtml += `</table></div></div>`;
+      h += rawHtml;
+    }
+
+    // If nothing was rendered besides file info
+    if (!exif.dateTime?.original && !exif.gps && !camRows.length && !expRows.length) {
+      h += '<div class="no-data">该文件包含有限的元数据信息</div>';
+    }
+
+    return h;
+  }
+
+  function section(title, rows) {
+    const filtered = rows.filter(Boolean);
+    if (filtered.length === 0) return '';
+    return `<div class="info-section">
+      <div class="info-section-title">${title}</div>
+      <div class="info-section-body">${filtered.join('')}</div>
+    </div>`;
+  }
+
+  function row(label, value) {
+    if (value === null || value === undefined || value === '') return '';
+    return `<div class="info-row"><span class="label">${label}</span><span class="value">${escHtml(String(value))}</span></div>`;
+  }
+
+  function escHtml(s) {
+    const d = document.createElement('div');
+    d.textContent = s;
+    return d.innerHTML;
+  }
+
+  function filterRawTags(input) {
+    const q = input.value.toLowerCase();
+    const table = document.getElementById('rawTagsTable');
+    if (!table) return;
+    table.querySelectorAll('tr').forEach(tr => {
+      const text = tr.textContent.toLowerCase();
+      tr.style.display = text.includes(q) ? '' : 'none';
+    });
+  }
+
+  // ===== Delete =====
+  async function delFile(fn) {
+    if (!confirm('确定删除该文件？')) return;
+    try {
+      await fetch(`/api/files/${encodeURIComponent(fn)}`, { method: 'DELETE' });
+      delete exifCache[fn];
+      loadFiles();
+    } catch(e) { alert('删除失败'); }
+  }
+
+  // ===== Init =====
+  loadQR();
+  loadFiles();
+  setInterval(loadFiles, 6000);
+  </script>
+</body>
+</html>

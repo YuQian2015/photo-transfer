@@ -1,0 +1,528 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  <title>照片传输 - 手机端</title>
+  <style>
+    * {
+      margin: 0;
+      padding: 0;
+      box-sizing: border-box;
+    }
+    
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
+      background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+      min-height: 100vh;
+      padding: 20px;
+      padding-bottom: 100px;
+    }
+    
+    .container {
+      max-width: 500px;
+      margin: 0 auto;
+    }
+    
+    header {
+      text-align: center;
+      color: white;
+      margin-bottom: 30px;
+      padding-top: 20px;
+    }
+    
+    header h1 {
+      font-size: 1.8em;
+      margin-bottom: 8px;
+    }
+    
+    header p {
+      opacity: 0.9;
+      font-size: 0.95em;
+    }
+    
+    .upload-section {
+      background: white;
+      border-radius: 20px;
+      padding: 30px 20px;
+      margin-bottom: 20px;
+      box-shadow: 0 10px 40px rgba(0,0,0,0.2);
+    }
+    
+    .upload-area {
+      border: 3px dashed #ddd;
+      border-radius: 15px;
+      padding: 40px 20px;
+      text-align: center;
+      transition: all 0.3s;
+      cursor: pointer;
+    }
+    
+    .upload-area.dragover {
+      border-color: #667eea;
+      background: rgba(102, 126, 234, 0.1);
+    }
+    
+    .upload-area .icon {
+      font-size: 3em;
+      margin-bottom: 15px;
+    }
+    
+    .upload-area h3 {
+      color: #333;
+      margin-bottom: 10px;
+    }
+    
+    .upload-area p {
+      color: #999;
+      font-size: 0.9em;
+    }
+    
+    #fileInput {
+      display: none;
+    }
+    
+    .btn-group {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 10px;
+      margin-top: 20px;
+    }
+    
+    .btn {
+      padding: 15px 20px;
+      border: none;
+      border-radius: 12px;
+      font-size: 1em;
+      font-weight: 500;
+      cursor: pointer;
+      transition: all 0.2s;
+    }
+    
+    .btn-primary {
+      background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+      color: white;
+      grid-column: span 2;
+    }
+    
+    .btn-secondary {
+      background: #f5f5f5;
+      color: #333;
+    }
+    
+    .btn:active {
+      transform: scale(0.98);
+    }
+    
+    .btn:disabled {
+      opacity: 0.6;
+      cursor: not-allowed;
+    }
+    
+    /* 已选文件列表 */
+    .selected-files {
+      margin-top: 20px;
+    }
+    
+    .selected-files h4 {
+      color: #333;
+      margin-bottom: 10px;
+      font-size: 0.95em;
+    }
+    
+    .file-list {
+      max-height: 200px;
+      overflow-y: auto;
+    }
+    
+    .file-list-item {
+      display: flex;
+      align-items: center;
+      padding: 10px;
+      background: #f8f8f8;
+      border-radius: 8px;
+      margin-bottom: 8px;
+    }
+    
+    .file-list-item .preview {
+      width: 50px;
+      height: 50px;
+      border-radius: 8px;
+      object-fit: cover;
+      margin-right: 12px;
+      background: #ddd;
+    }
+    
+    .file-list-item .info {
+      flex: 1;
+      overflow: hidden;
+    }
+    
+    .file-list-item .name {
+      font-size: 0.9em;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    
+    .file-list-item .size {
+      font-size: 0.8em;
+      color: #999;
+    }
+    
+    .file-list-item .remove {
+      background: none;
+      border: none;
+      color: #ff3b30;
+      font-size: 1.5em;
+      cursor: pointer;
+      padding: 5px;
+    }
+    
+    /* 上传进度 */
+    .progress-section {
+      display: none;
+      margin-top: 20px;
+    }
+    
+    .progress-section.active {
+      display: block;
+    }
+    
+    .progress-bar {
+      height: 8px;
+      background: #eee;
+      border-radius: 4px;
+      overflow: hidden;
+    }
+    
+    .progress-bar .fill {
+      height: 100%;
+      background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+      width: 0;
+      transition: width 0.3s;
+    }
+    
+    .progress-text {
+      text-align: center;
+      margin-top: 10px;
+      color: #666;
+      font-size: 0.9em;
+    }
+    
+    /* 结果提示 */
+    .result-toast {
+      position: fixed;
+      top: 20px;
+      left: 50%;
+      transform: translateX(-50%) translateY(-100px);
+      background: #4cd964;
+      color: white;
+      padding: 15px 30px;
+      border-radius: 30px;
+      font-weight: 500;
+      box-shadow: 0 5px 20px rgba(0,0,0,0.2);
+      transition: transform 0.3s;
+      z-index: 1000;
+    }
+    
+    .result-toast.error {
+      background: #ff3b30;
+    }
+    
+    .result-toast.show {
+      transform: translateX(-50%) translateY(0);
+    }
+    
+    /* 历史记录 */
+    .history-section {
+      background: white;
+      border-radius: 20px;
+      padding: 20px;
+      box-shadow: 0 10px 40px rgba(0,0,0,0.2);
+    }
+    
+    .history-section h3 {
+      color: #333;
+      margin-bottom: 15px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+    
+    .history-grid {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 10px;
+    }
+    
+    .history-item {
+      aspect-ratio: 1;
+      border-radius: 10px;
+      overflow: hidden;
+      background: #f5f5f5;
+    }
+    
+    .history-item img, .history-item video {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+    }
+    
+    .history-item .file-icon {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      height: 100%;
+      font-size: 2em;
+      color: #999;
+    }
+    
+    .empty-history {
+      text-align: center;
+      padding: 30px;
+      color: #999;
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <header>
+      <h1>📷 照片传输</h1>
+      <p>选择照片或视频上传到电脑</p>
+    </header>
+    
+    <div class="upload-section">
+      <div class="upload-area" id="uploadArea">
+        <div class="icon">📁</div>
+        <h3>点击选择文件</h3>
+        <p>支持图片、视频等文件</p>
+      </div>
+      
+      <input type="file" id="fileInput" multiple accept="image/*,video/*,*/*">
+      
+      <div class="btn-group">
+        <button class="btn btn-secondary" onclick="selectPhotos()">📷 照片</button>
+        <button class="btn btn-secondary" onclick="selectVideos()">🎥 视频</button>
+        <button class="btn btn-primary" id="uploadBtn" onclick="uploadFiles()" disabled>
+          ⬆️ 上传到电脑
+        </button>
+      </div>
+      
+      <div class="selected-files" id="selectedFiles" style="display: none;">
+        <h4>已选择的文件：</h4>
+        <div class="file-list" id="fileList"></div>
+      </div>
+      
+      <div class="progress-section" id="progressSection">
+        <div class="progress-bar">
+          <div class="fill" id="progressFill"></div>
+        </div>
+        <div class="progress-text" id="progressText">正在上传...</div>
+      </div>
+    </div>
+    
+    <div class="history-section">
+      <h3>
+        <span>📋 已上传</span>
+        <button class="btn btn-secondary" style="padding: 8px 15px; font-size: 0.85em;" onclick="loadHistory()">刷新</button>
+      </h3>
+      <div class="history-grid" id="historyGrid">
+        <div class="empty-history">
+          <p>暂无上传记录</p>
+        </div>
+      </div>
+    </div>
+  </div>
+  
+  <div class="result-toast" id="toast"></div>
+  
+  <script>
+    let selectedFiles = [];
+    
+    const uploadArea = document.getElementById('uploadArea');
+    const fileInput = document.getElementById('fileInput');
+    const uploadBtn = document.getElementById('uploadBtn');
+    const selectedFilesDiv = document.getElementById('selectedFiles');
+    const fileList = document.getElementById('fileList');
+    
+    // 点击上传区域
+    uploadArea.addEventListener('click', () => {
+      fileInput.accept = '*/*';
+      fileInput.click();
+    });
+    
+    // 选择照片
+    function selectPhotos() {
+      fileInput.accept = 'image/*';
+      fileInput.click();
+    }
+    
+    // 选择视频
+    function selectVideos() {
+      fileInput.accept = 'video/*';
+      fileInput.click();
+    }
+    
+    // 文件选择变化
+    fileInput.addEventListener('change', (e) => {
+      const files = Array.from(e.target.files);
+      if (files.length > 0) {
+        selectedFiles = [...selectedFiles, ...files];
+        renderSelectedFiles();
+      }
+    });
+    
+    // 渲染已选文件列表
+    function renderSelectedFiles() {
+      if (selectedFiles.length === 0) {
+        selectedFilesDiv.style.display = 'none';
+        uploadBtn.disabled = true;
+        return;
+      }
+      
+      selectedFilesDiv.style.display = 'block';
+      uploadBtn.disabled = false;
+      
+      fileList.innerHTML = selectedFiles.map((file, index) => {
+        const isImage = file.type.startsWith('image/');
+        const preview = isImage ? URL.createObjectURL(file) : '';
+        
+        return `
+          <div class="file-list-item">
+            ${isImage 
+              ? `<img class="preview" src="${preview}">` 
+              : `<div class="preview" style="display:flex;align-items:center;justify-content:center;font-size:1.5em;">📄</div>`
+            }
+            <div class="info">
+              <div class="name">${file.name}</div>
+              <div class="size">${formatSize(file.size)}</div>
+            </div>
+            <button class="remove" onclick="removeFile(${index})">&times;</button>
+          </div>
+        `;
+      }).join('');
+    }
+    
+    // 移除文件
+    function removeFile(index) {
+      selectedFiles.splice(index, 1);
+      renderSelectedFiles();
+    }
+    
+    // 格式化文件大小
+    function formatSize(bytes) {
+      if (bytes < 1024) return bytes + ' B';
+      if (bytes < 1024 * 1024) return (bytes / 1024).toFixed(1) + ' KB';
+      return (bytes / (1024 * 1024)).toFixed(1) + ' MB';
+    }
+    
+    // 上传文件
+    async function uploadFiles() {
+      if (selectedFiles.length === 0) return;
+      
+      const progressSection = document.getElementById('progressSection');
+      const progressFill = document.getElementById('progressFill');
+      const progressText = document.getElementById('progressText');
+      
+      progressSection.classList.add('active');
+      uploadBtn.disabled = true;
+      
+      const formData = new FormData();
+      selectedFiles.forEach(file => {
+        formData.append('files', file);
+      });
+      
+      try {
+        const xhr = new XMLHttpRequest();
+        
+        xhr.upload.addEventListener('progress', (e) => {
+          if (e.lengthComputable) {
+            const percent = Math.round((e.loaded / e.total) * 100);
+            progressFill.style.width = percent + '%';
+            progressText.textContent = `正在上传... ${percent}%`;
+          }
+        });
+        
+        xhr.addEventListener('load', () => {
+          if (xhr.status === 200) {
+            const result = JSON.parse(xhr.responseText);
+            showToast(`✅ ${result.message}`, false);
+            selectedFiles = [];
+            renderSelectedFiles();
+            loadHistory();
+          } else {
+            showToast('❌ 上传失败', true);
+          }
+          progressSection.classList.remove('active');
+          progressFill.style.width = '0';
+          uploadBtn.disabled = false;
+        });
+        
+        xhr.addEventListener('error', () => {
+          showToast('❌ 网络错误', true);
+          progressSection.classList.remove('active');
+          uploadBtn.disabled = false;
+        });
+        
+        xhr.open('POST', '/api/upload');
+        xhr.send(formData);
+        
+      } catch (err) {
+        showToast('❌ 上传失败', true);
+        progressSection.classList.remove('active');
+        uploadBtn.disabled = false;
+      }
+    }
+    
+    // 显示提示
+    function showToast(message, isError = false) {
+      const toast = document.getElementById('toast');
+      toast.textContent = message;
+      toast.className = 'result-toast' + (isError ? ' error' : '');
+      toast.classList.add('show');
+      
+      setTimeout(() => {
+        toast.classList.remove('show');
+      }, 3000);
+    }
+    
+    // 加载历史记录
+    async function loadHistory() {
+      try {
+        const res = await fetch('/api/files');
+        const data = await res.json();
+        
+        const grid = document.getElementById('historyGrid');
+        
+        if (data.files.length === 0) {
+          grid.innerHTML = '<div class="empty-history"><p>暂无上传记录</p></div>';
+          return;
+        }
+        
+        // 只显示最近9个
+        const recentFiles = data.files.slice(0, 9);
+        
+        grid.innerHTML = recentFiles.map(file => {
+          const isImage = /\.(jpg|jpeg|png|gif|webp|bmp)$/i.test(file.filename);
+          const isVideo = /\.(mp4|mov|avi|webm|mkv)$/i.test(file.filename);
+          
+          if (isImage) {
+            return `<div class="history-item"><img src="${file.path}" loading="lazy"></div>`;
+          } else if (isVideo) {
+            return `<div class="history-item"><video src="${file.path}" muted></video></div>`;
+          } else {
+            return `<div class="history-item"><div class="file-icon">📄</div></div>`;
+          }
+        }).join('');
+        
+      } catch (err) {
+        console.error('加载历史失败', err);
+      }
+    }
+    
+    // 初始化
+    loadHistory();
+  </script>
+</body>
+</html>

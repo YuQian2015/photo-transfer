@@ -1,0 +1,782 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>📷 Photo Transfer - 初始设置</title>
+<style>
+  *, *::before, *::after { margin: 0; padding: 0; box-sizing: border-box; }
+
+  :root {
+    --bg: #0f1117;
+    --surface: #1a1d27;
+    --surface2: #232733;
+    --border: #2e3345;
+    --text: #e4e6f0;
+    --text-dim: #8b8fa3;
+    --primary: #6c8cff;
+    --primary-hover: #8da6ff;
+    --danger: #ff6b6b;
+    --success: #51cf66;
+    --radius: 10px;
+  }
+
+  body {
+    font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+    background: var(--bg);
+    color: var(--text);
+    min-height: 100vh;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }
+
+  .setup-container {
+    width: 100%;
+    max-width: 640px;
+    padding: 20px;
+  }
+
+  .setup-card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 16px;
+    padding: 40px;
+    box-shadow: 0 8px 32px rgba(0, 0, 0, .4);
+  }
+
+  .logo {
+    text-align: center;
+    margin-bottom: 32px;
+  }
+
+  .logo h1 {
+    font-size: 28px;
+    font-weight: 700;
+    margin-bottom: 8px;
+  }
+
+  .logo p {
+    color: var(--text-dim);
+    font-size: 15px;
+  }
+
+  .step-indicator {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    margin-bottom: 32px;
+  }
+
+  .step-dot {
+    width: 10px;
+    height: 10px;
+    border-radius: 50%;
+    background: var(--border);
+    transition: background .3s;
+  }
+
+  .step-dot.active { background: var(--primary); }
+  .step-dot.done { background: var(--success); }
+
+  .step-line {
+    width: 40px;
+    height: 2px;
+    background: var(--border);
+    transition: background .3s;
+  }
+
+  .step-line.active { background: var(--primary); }
+
+  /* 文件浏览器 */
+  .browser-section {
+    margin-bottom: 24px;
+  }
+
+  .browser-section label {
+    display: block;
+    font-size: 14px;
+    font-weight: 600;
+    margin-bottom: 8px;
+    color: var(--text-dim);
+  }
+
+  .current-path {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 10px 14px;
+    background: var(--bg);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    margin-bottom: 12px;
+    font-family: 'Cascadia Code', 'Fira Code', monospace;
+    font-size: 13px;
+    color: var(--primary);
+    word-break: break-all;
+  }
+
+  .current-path .icon { opacity: .6; }
+
+  .path-input-row {
+    display: flex;
+    gap: 8px;
+    margin-bottom: 12px;
+  }
+
+  .path-input-row input {
+    flex: 1;
+    padding: 10px 14px;
+    background: var(--bg);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    color: var(--text);
+    font-size: 14px;
+    font-family: 'Cascadia Code', 'Fira Code', monospace;
+    outline: none;
+    transition: border-color .2s;
+  }
+
+  .path-input-row input:focus {
+    border-color: var(--primary);
+  }
+
+  .path-input-row button {
+    padding: 10px 16px;
+    background: var(--surface2);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    color: var(--text);
+    cursor: pointer;
+    font-size: 13px;
+    white-space: nowrap;
+    transition: all .2s;
+  }
+
+  .path-input-row button:hover {
+    background: var(--border);
+  }
+
+  .dir-list {
+    max-height: 320px;
+    overflow-y: auto;
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    background: var(--bg);
+  }
+
+  .dir-list::-webkit-scrollbar { width: 6px; }
+  .dir-list::-webkit-scrollbar-track { background: transparent; }
+  .dir-list::-webkit-scrollbar-thumb { background: var(--border); border-radius: 3px; }
+
+  .dir-item {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 10px 14px;
+    cursor: pointer;
+    border-bottom: 1px solid var(--border);
+    transition: background .15s;
+    font-size: 14px;
+  }
+
+  .dir-item:last-child { border-bottom: none; }
+  .dir-item:hover { background: var(--surface2); }
+
+  .dir-item .folder-icon {
+    font-size: 18px;
+    flex-shrink: 0;
+  }
+
+  .dir-item .dir-name {
+    flex: 1;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .dir-item .arrow { color: var(--text-dim); font-size: 12px; }
+
+  .dir-item.parent-dir {
+    color: var(--text-dim);
+    font-style: italic;
+  }
+
+  /* 选中路径提示 */
+  .selected-info {
+    margin-top: 16px;
+    padding: 12px 16px;
+    background: rgba(108, 140, 255, .08);
+    border: 1px solid rgba(108, 140, 255, .25);
+    border-radius: var(--radius);
+    font-size: 13px;
+    display: none;
+  }
+
+  .selected-info.show { display: block; }
+
+  .selected-info .label { color: var(--text-dim); margin-bottom: 4px; }
+
+  .selected-info .value {
+    color: var(--primary);
+    font-family: 'Cascadia Code', 'Fira Code', monospace;
+    word-break: break-all;
+  }
+
+  /* 端口设置 */
+  .port-section {
+    margin-top: 20px;
+    display: flex;
+    align-items: center;
+    gap: 12px;
+  }
+
+  .port-section label {
+    font-size: 14px;
+    font-weight: 600;
+    color: var(--text-dim);
+    white-space: nowrap;
+  }
+
+  .port-section input {
+    width: 100px;
+    padding: 8px 12px;
+    background: var(--bg);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    color: var(--text);
+    font-size: 14px;
+    text-align: center;
+    outline: none;
+  }
+
+  .port-section input:focus { border-color: var(--primary); }
+
+  .port-section .hint {
+    font-size: 12px;
+    color: var(--text-dim);
+  }
+
+  /* 按钮 */
+  .actions {
+    margin-top: 32px;
+    display: flex;
+    gap: 12px;
+  }
+
+  .btn {
+    flex: 1;
+    padding: 14px 24px;
+    border: none;
+    border-radius: var(--radius);
+    font-size: 15px;
+    font-weight: 600;
+    cursor: pointer;
+    transition: all .2s;
+    text-align: center;
+  }
+
+  .btn-primary {
+    background: var(--primary);
+    color: #fff;
+  }
+
+  .btn-primary:hover { background: var(--primary-hover); }
+
+  .btn-primary:disabled {
+    opacity: .5;
+    cursor: not-allowed;
+  }
+
+  .btn-secondary {
+    background: var(--surface2);
+    color: var(--text);
+    border: 1px solid var(--border);
+  }
+
+  .btn-secondary:hover { background: var(--border); }
+
+  /* 成功页面 */
+  .success-view {
+    text-align: center;
+    display: none;
+  }
+
+  .success-view.show { display: block; }
+
+  .success-icon {
+    font-size: 64px;
+    margin-bottom: 16px;
+  }
+
+  .success-view h2 {
+    font-size: 22px;
+    margin-bottom: 8px;
+  }
+
+  .success-view p {
+    color: var(--text-dim);
+    margin-bottom: 24px;
+    line-height: 1.6;
+  }
+
+  .config-summary {
+    text-align: left;
+    padding: 16px;
+    background: var(--bg);
+    border-radius: var(--radius);
+    border: 1px solid var(--border);
+    margin-bottom: 24px;
+    font-size: 14px;
+    line-height: 1.8;
+  }
+
+  .config-summary .label { color: var(--text-dim); }
+  .config-summary .value { color: var(--primary); font-family: monospace; }
+
+  /* Loading */
+  .loading-overlay {
+    display: none;
+    position: fixed;
+    inset: 0;
+    background: rgba(15, 17, 23, .7);
+    z-index: 100;
+    align-items: center;
+    justify-content: center;
+  }
+
+  .loading-overlay.show {
+    display: flex;
+  }
+
+  .spinner {
+    width: 40px;
+    height: 40px;
+    border: 3px solid var(--border);
+    border-top-color: var(--primary);
+    border-radius: 50%;
+    animation: spin .8s linear infinite;
+  }
+
+  @keyframes spin { to { transform: rotate(360deg); } }
+
+  /* 错误提示 */
+  .error-toast {
+    position: fixed;
+    top: 20px;
+    left: 50%;
+    transform: translateX(-50%) translateY(-100px);
+    padding: 12px 24px;
+    background: var(--danger);
+    color: #fff;
+    border-radius: var(--radius);
+    font-size: 14px;
+    font-weight: 500;
+    z-index: 200;
+    transition: transform .3s ease;
+    white-space: nowrap;
+  }
+
+  .error-toast.show {
+    transform: translateX(-50%) translateY(0);
+  }
+
+  /* 欢迎引导页 */
+  .welcome-hero {
+    text-align: center;
+    margin-bottom: 28px;
+  }
+
+  .welcome-icon {
+    font-size: 56px;
+    margin-bottom: 16px;
+    display: inline-block;
+    animation: float 3s ease-in-out infinite;
+  }
+
+  @keyframes float {
+    0%, 100% { transform: translateY(0); }
+    50% { transform: translateY(-8px); }
+  }
+
+  .welcome-hero h2 {
+    font-size: 20px;
+    font-weight: 700;
+    margin-bottom: 10px;
+  }
+
+  .welcome-hero p {
+    color: var(--text-dim);
+    font-size: 14px;
+    line-height: 1.7;
+  }
+
+  .welcome-features {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+    margin-bottom: 28px;
+  }
+
+  .feature-item {
+    display: flex;
+    align-items: center;
+    gap: 14px;
+    padding: 14px 16px;
+    background: var(--bg);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    transition: border-color .2s;
+  }
+
+  .feature-item:hover {
+    border-color: rgba(108, 140, 255, .3);
+  }
+
+  .feature-icon {
+    font-size: 24px;
+    flex-shrink: 0;
+    width: 40px;
+    text-align: center;
+  }
+
+  .feature-title {
+    font-size: 14px;
+    font-weight: 600;
+    margin-bottom: 2px;
+  }
+
+  .feature-desc {
+    font-size: 12px;
+    color: var(--text-dim);
+  }
+
+  .btn-lg {
+    width: 100%;
+    padding: 16px 24px;
+    font-size: 16px;
+  }
+</style>
+</head>
+<body>
+
+<div class="loading-overlay" id="loading"><div class="spinner"></div></div>
+<div class="error-toast" id="errorToast"></div>
+
+<div class="setup-container">
+  <div class="setup-card">
+    <div class="logo">
+      <h1>📷 Photo Transfer</h1>
+      <p id="setupDesc">局域网照片传输工具</p>
+    </div>
+
+    <div class="step-indicator">
+      <div class="step-dot active" id="dot1"></div>
+      <div class="step-line" id="line1"></div>
+      <div class="step-dot" id="dot2"></div>
+      <div class="step-line" id="line2"></div>
+      <div class="step-dot" id="dot3"></div>
+    </div>
+
+    <!-- 步骤 0：欢迎引导 -->
+    <div id="welcomeView">
+      <div class="welcome-hero">
+        <div class="welcome-icon">📂</div>
+        <h2>选择照片存储位置</h2>
+        <p>手机上传的照片将保存到你指定的文件夹中。<br>你可以选择电脑上任意一个文件夹作为存储根目录。</p>
+      </div>
+      <div class="welcome-features">
+        <div class="feature-item">
+          <span class="feature-icon">📱</span>
+          <div>
+            <div class="feature-title">手机扫码上传</div>
+            <div class="feature-desc">同一局域网下，扫二维码即可传照片</div>
+          </div>
+        </div>
+        <div class="feature-item">
+          <span class="feature-icon">🖼️</span>
+          <div>
+            <div class="feature-title">高清相册浏览</div>
+            <div class="feature-desc">瀑布流相册，支持完整 EXIF 信息查看</div>
+          </div>
+        </div>
+        <div class="feature-item">
+          <span class="feature-icon">📁</span>
+          <div>
+            <div class="feature-title">自由选择目录</div>
+            <div class="feature-desc">照片存到你想要的任意位置</div>
+          </div>
+        </div>
+      </div>
+      <div class="actions">
+        <button class="btn btn-primary btn-lg" onclick="showBrowser()">
+          选择文件夹开始使用 →
+        </button>
+      </div>
+    </div>
+
+    <!-- 步骤 1：选择文件夹 -->
+    <div id="setupView" style="display:none">
+      <div class="browser-section">
+        <label>📁 选择上传根目录</label>
+
+        <div class="path-input-row">
+          <input type="text" id="pathInput" placeholder="输入路径或在下方浏览选择..." />
+          <button onclick="goToPath()">前往</button>
+        </div>
+
+        <div class="current-path" id="currentPath">
+          <span class="icon">📂</span>
+          <span id="currentPathText">加载中...</span>
+        </div>
+
+        <div class="dir-list" id="dirList"></div>
+
+        <div class="selected-info" id="selectedInfo">
+          <div class="label">已选择目录:</div>
+          <div class="value" id="selectedPath"></div>
+        </div>
+      </div>
+
+      <div class="port-section">
+        <label>🔌 端口号</label>
+        <input type="number" id="portInput" value="3000" min="1024" max="65535" />
+        <span class="hint">默认 3000</span>
+      </div>
+
+      <div class="actions">
+        <button class="btn btn-secondary" id="backBtn" onclick="showWelcome()">
+          ← 返回
+        </button>
+        <button class="btn btn-primary" id="saveBtn" disabled onclick="saveSetup()">
+          确认选择并启动
+        </button>
+      </div>
+    </div>
+
+    <!-- 步骤 2：完成 -->
+    <div class="success-view" id="successView">
+      <div class="success-icon">🎉</div>
+      <h2>设置完成!</h2>
+      <p>配置已保存，即刻生效</p>
+      <div class="config-summary" id="configSummary"></div>
+      <button class="btn btn-primary" onclick="goToMain()">进入照片管理</button>
+    </div>
+  </div>
+</div>
+
+<script>
+  let currentDir = '';
+  let selectedDir = '';
+  let isEditing = false; // 是否是修改配置（非首次）
+
+  async function init() {
+    // 检查是否已配置
+    try {
+      const res = await fetch('/api/config');
+      const { config } = await res.json();
+      if (config.uploadDir) {
+        // 已配置 → 修改模式，直接跳到浏览器步骤
+        isEditing = true;
+        selectedDir = config.uploadDir;
+        document.getElementById('pathInput').value = config.uploadDir;
+        document.getElementById('portInput').value = config.port || 3000;
+        document.getElementById('setupDesc').textContent = '修改照片存储目录和服务设置';
+        document.getElementById('saveBtn').textContent = '保存设置';
+        document.getElementById('backBtn').textContent = '← 返回相册';
+        updateSelectedInfo();
+        showBrowser(); // 跳过欢迎页
+      }
+    } catch {}
+  }
+
+  /** 从欢迎页切换到文件夹选择 */
+  function showBrowser() {
+    document.getElementById('welcomeView').style.display = 'none';
+    document.getElementById('setupView').style.display = '';
+    document.getElementById('dot1').classList.replace('active', 'done');
+    document.getElementById('line1').classList.add('active');
+    document.getElementById('dot2').classList.add('active');
+    browseTo('');
+  }
+
+  /** 返回欢迎页 */
+  function showWelcome() {
+    if (isEditing) {
+      goToMain();
+      return;
+    }
+    document.getElementById('setupView').style.display = 'none';
+    document.getElementById('welcomeView').style.display = '';
+    document.getElementById('dot1').classList.replace('done', 'active');
+    document.getElementById('line1').classList.remove('active');
+    document.getElementById('dot2').classList.remove('active');
+  }
+
+  async function browseTo(dir) {
+    showLoading(true);
+    try {
+      const url = dir ? `/api/browse?dir=${encodeURIComponent(dir)}` : '/api/browse';
+      const res = await fetch(url);
+      if (!res.ok) throw new Error((await res.json()).error);
+      const data = await res.json();
+
+      currentDir = data.current;
+      document.getElementById('currentPathText').textContent = data.current || '选择驱动器';
+
+      renderDirList(data);
+    } catch (err) {
+      showError(err.message);
+    } finally {
+      showLoading(false);
+    }
+  }
+
+  function renderDirList(data) {
+    const list = document.getElementById('dirList');
+    const frag = document.createDocumentFragment();
+
+    // 返回上级
+    if (data.parent !== undefined && data.parent !== '') {
+      const item = createDirItem('⬆️', '返回上级目录', () => browseTo(data.parent), true);
+      frag.appendChild(item);
+    }
+
+    // 如果当前目录有路径，添加「选择此目录」
+    if (data.current) {
+      const selectItem = document.createElement('div');
+      selectItem.className = 'dir-item';
+      selectItem.style.cssText = 'background: rgba(108,140,255,.06); color: var(--primary); font-weight: 600;';
+      selectItem.innerHTML = `<span class="folder-icon">✅</span><span class="dir-name">选择当前目录</span>`;
+      selectItem.onclick = () => selectDirectory(data.current);
+      frag.appendChild(selectItem);
+    }
+
+    // 子目录列表
+    for (const d of data.dirs) {
+      const item = createDirItem('📁', d.name, () => browseTo(d.path));
+      frag.appendChild(item);
+    }
+
+    if (data.dirs.length === 0 && !data.current) {
+      const empty = document.createElement('div');
+      empty.style.cssText = 'padding: 20px; text-align: center; color: var(--text-dim);';
+      empty.textContent = '没有可用的目录';
+      frag.appendChild(empty);
+    }
+
+    list.innerHTML = '';
+    list.appendChild(frag);
+  }
+
+  function createDirItem(icon, name, onClick, isParent) {
+    const item = document.createElement('div');
+    item.className = `dir-item${isParent ? ' parent-dir' : ''}`;
+    item.innerHTML = `
+      <span class="folder-icon">${icon}</span>
+      <span class="dir-name">${escapeHtml(name)}</span>
+      <span class="arrow">›</span>
+    `;
+    item.onclick = onClick;
+    return item;
+  }
+
+  function selectDirectory(dir) {
+    selectedDir = dir;
+    document.getElementById('pathInput').value = dir;
+    updateSelectedInfo();
+  }
+
+  function updateSelectedInfo() {
+    const info = document.getElementById('selectedInfo');
+    const pathEl = document.getElementById('selectedPath');
+    const saveBtn = document.getElementById('saveBtn');
+
+    if (selectedDir) {
+      pathEl.textContent = selectedDir;
+      info.classList.add('show');
+      saveBtn.disabled = false;
+    } else {
+      info.classList.remove('show');
+      saveBtn.disabled = true;
+    }
+  }
+
+  function goToPath() {
+    const input = document.getElementById('pathInput').value.trim();
+    if (!input) return;
+    selectedDir = input;
+    updateSelectedInfo();
+    browseTo(input);
+  }
+
+  async function saveSetup() {
+    if (!selectedDir) return;
+
+    const port = parseInt(document.getElementById('portInput').value, 10) || 3000;
+
+    showLoading(true);
+    try {
+      const res = await fetch('/api/config', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ uploadDir: selectedDir, port }),
+      });
+
+      const data = await res.json();
+
+      if (!res.ok) throw new Error(data.error);
+
+      // 切换到成功视图
+      document.getElementById('setupView').style.display = 'none';
+      document.getElementById('successView').classList.add('show');
+      document.getElementById('dot1').classList.add('done');
+      document.getElementById('dot1').classList.remove('active');
+      document.getElementById('line1').classList.add('active');
+      document.getElementById('dot2').classList.add('done');
+      document.getElementById('dot2').classList.remove('active');
+      document.getElementById('line2').classList.add('active');
+      document.getElementById('dot3').classList.add('active');
+
+      document.getElementById('configSummary').innerHTML = `
+        <div><span class="label">上传目录: </span><span class="value">${escapeHtml(data.config.uploadDir)}</span></div>
+        <div><span class="label">端口号: </span><span class="value">${data.config.port}</span></div>
+      `;
+    } catch (err) {
+      showError(err.message);
+    } finally {
+      showLoading(false);
+    }
+  }
+
+  function goToMain() {
+    window.location.href = '/';
+  }
+
+  function showLoading(show) {
+    document.getElementById('loading').classList.toggle('show', show);
+  }
+
+  function showError(msg) {
+    const toast = document.getElementById('errorToast');
+    toast.textContent = msg;
+    toast.classList.add('show');
+    setTimeout(() => toast.classList.remove('show'), 3000);
+  }
+
+  function escapeHtml(s) {
+    const d = document.createElement('div');
+    d.textContent = s;
+    return d.innerHTML;
+  }
+
+  // 支持 Enter 键跳转路径
+  document.getElementById('pathInput').addEventListener('keydown', e => {
+    if (e.key === 'Enter') goToPath();
+  });
+
+  init();
+</script>
+</body>
+</html>

@@ -1,0 +1,20 @@
+{
+  "name": "photo-transfer",
+  "version": "2.0.0",
+  "description": "局域网照片传输工具 - 手机扫码，照片直传电脑",
+  "main": "server.js",
+  "bin": {
+    "photo-transfer": "./bin/photo-transfer.js"
+  },
+  "scripts": {
+    "start": "node bin/photo-transfer.js",
+    "dev": "node bin/photo-transfer.js"
+  },
+  "dependencies": {
+    "exifreader": "^4.14.1",
+    "express": "^4.18.2",
+    "multer": "^1.4.5-lts.1",
+    "qrcode": "^1.5.3",
+    "sharp": "^0.33.2"
+  }
+}
