@@ -280,6 +280,11 @@
     try {
       const r = await fetch('/api/qrcode');
       const d = await r.json();
+      // 未配置时跳转到设置页面
+      if (d.needsSetup) {
+        window.location.href = '/setup.html';
+        return;
+      }
       document.getElementById('qrcode').innerHTML = `<img src="${d.qrcode}" width="200">`;
       document.getElementById('qrUrl').textContent = d.url;
     } catch(e) {}
@@ -300,6 +305,11 @@
     try {
       const r = await fetch('/api/files');
       const d = await r.json();
+      // 未配置时跳转到设置页面
+      if (d.needsSetup) {
+        window.location.href = '/setup.html';
+        return;
+      }
       allFiles = d.files;
       renderGallery();
       document.getElementById('fileCount').textContent = `${allFiles.length} 个文件`;

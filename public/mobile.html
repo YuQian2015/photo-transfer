@@ -451,6 +451,10 @@
             selectedFiles = [];
             renderSelectedFiles();
             loadHistory();
+          } else if (xhr.status === 503) {
+            // 服务未配置
+            const result = JSON.parse(xhr.responseText);
+            showToast(`⚠️ ${result.error || '请先在电脑端完成配置'}`, true);
           } else {
             showToast('❌ 上传失败', true);
           }
@@ -492,21 +496,28 @@
       try {
         const res = await fetch('/api/files');
         const data = await res.json();
-        
+
+        // 未配置时显示提示
+        if (data.needsSetup) {
+          const grid = document.getElementById('historyGrid');
+          grid.innerHTML = '<div class="empty-history"><p>⚠️ 电脑端尚未完成配置<br>请在电脑上先完成设置</p></div>';
+          return;
+        }
+
         const grid = document.getElementById('historyGrid');
-        
+
         if (data.files.length === 0) {
           grid.innerHTML = '<div class="empty-history"><p>暂无上传记录</p></div>';
           return;
         }
-        
+
         // 只显示最近9个
         const recentFiles = data.files.slice(0, 9);
-        
+
         grid.innerHTML = recentFiles.map(file => {
           const isImage = /\.(jpg|jpeg|png|gif|webp|bmp)$/i.test(file.filename);
           const isVideo = /\.(mp4|mov|avi|webm|mkv)$/i.test(file.filename);
-          
+
           if (isImage) {
             return `<div class="history-item"><img src="${file.path}" loading="lazy"></div>`;
           } else if (isVideo) {
@@ -515,7 +526,7 @@
             return `<div class="history-item"><div class="file-icon">📄</div></div>`;
           }
         }).join('');
-        
+
       } catch (err) {
         console.error('加载历史失败', err);
       }

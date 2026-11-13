@@ -203,6 +203,60 @@
     font-style: italic;
   }
 
+  /* 新建文件夹按钮 */
+  .mkdir-row {
+    display: flex;
+    gap: 8px;
+    margin-bottom: 12px;
+  }
+
+  .mkdir-input {
+    flex: 1;
+    padding: 10px 14px;
+    background: var(--bg);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    color: var(--text);
+    font-size: 14px;
+    outline: none;
+    transition: border-color .2s;
+  }
+
+  .mkdir-input:focus {
+    border-color: var(--primary);
+  }
+
+  .mkdir-input::placeholder {
+    color: var(--text-dim);
+  }
+
+  .btn-mkdir {
+    padding: 10px 16px;
+    background: linear-gradient(135deg, var(--primary), #8a7cff);
+    border: none;
+    border-radius: var(--radius);
+    color: #fff;
+    font-size: 13px;
+    font-weight: 500;
+    cursor: pointer;
+    white-space: nowrap;
+    transition: all .2s;
+    display: flex;
+    align-items: center;
+    gap: 6px;
+  }
+
+  .btn-mkdir:hover {
+    transform: translateY(-1px);
+    box-shadow: 0 4px 12px rgba(108, 140, 255, 0.3);
+  }
+
+  .btn-mkdir:disabled {
+    opacity: .5;
+    cursor: not-allowed;
+    transform: none;
+  }
+
   /* 选中路径提示 */
   .selected-info {
     margin-top: 16px;
@@ -531,6 +585,13 @@
           <span id="currentPathText">加载中...</span>
         </div>
 
+        <div class="mkdir-row">
+          <input type="text" class="mkdir-input" id="mkdirInput" placeholder="输入新文件夹名称...">
+          <button class="btn-mkdir" id="mkdirBtn" onclick="createFolder()">
+            <span>📁</span> 新建
+          </button>
+        </div>
+
         <div class="dir-list" id="dirList"></div>
 
         <div class="selected-info" id="selectedInfo">
@@ -625,6 +686,12 @@
       currentDir = data.current;
       document.getElementById('currentPathText').textContent = data.current || '选择驱动器';
 
+      // 没有进入具体目录时隐藏新建文件夹功能
+      const mkdirRow = document.querySelector('.mkdir-row');
+      if (mkdirRow) {
+        mkdirRow.style.display = data.current ? 'flex' : 'none';
+      }
+
       renderDirList(data);
     } catch (err) {
       showError(err.message);
@@ -710,6 +777,49 @@
     updateSelectedInfo();
     browseTo(input);
   }
+
+  /** 创建新文件夹 */
+  async function createFolder() {
+    const input = document.getElementById('mkdirInput');
+    const name = input.value.trim();
+    if (!name) {
+      showError('请输入文件夹名称');
+      return;
+    }
+
+    const btn = document.getElementById('mkdirBtn');
+    btn.disabled = true;
+    btn.innerHTML = '<span>⏳</span> 创建中...';
+
+    try {
+      const res = await fetch('/api/browse/mkdir', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ parent: currentDir, name }),
+      });
+
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error);
+
+      // 创建成功，清空输入框并刷新目录
+      input.value = '';
+      // 自动选中新创建的文件夹
+      selectedDir = data.path;
+      updateSelectedInfo();
+      // 刷新列表
+      browseTo(currentDir);
+    } catch (err) {
+      showError(err.message);
+    } finally {
+      btn.disabled = false;
+      btn.innerHTML = '<span>📁</span> 新建';
+    }
+  }
+
+  // 支持 Enter 键创建文件夹
+  document.getElementById('mkdirInput').addEventListener('keydown', e => {
+    if (e.key === 'Enter') createFolder();
+  });
 
   async function saveSetup() {
     if (!selectedDir) return;

@@ -21,6 +21,21 @@ function registerRoutes(app) {
     next();
   });
 
+  // 未配置时，阻止业务 API 访问（返回 503 要求先配置）
+  app.use('/api', (req, res, next) => {
+    // 配置相关的 API 跳过检查
+    if (req.path === '/config' || req.path === '/browse') {
+      return next();
+    }
+    if (!config.isConfigured) {
+      return res.status(503).json({
+        error: '请先完成初始配置',
+        needsSetup: true,
+      });
+    }
+    next();
+  });
+
   // 业务路由
   app.use('/api', qrcodeRoutes);
   app.use('/api', uploadRoutes);

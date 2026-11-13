@@ -63,15 +63,20 @@ router.post('/config', (req, res) => {
 router.get('/browse', (req, res) => {
   let dir = req.query.dir || '';
 
-  // 如果没有提供路径，返回驱动器列表 (Windows) 或根目录 (Unix)
+  // 如果没有提供路径，返回默认起始位置
   if (!dir) {
     if (os.platform() === 'win32') {
+      // Windows: 返回驱动器列表
       return res.json({
         current: '',
         parent: '',
         dirs: getWindowsDrives(),
       });
+    } else if (os.platform() === 'darwin') {
+      // macOS: 默认展示 Documents 文件夹
+      dir = path.join(os.homedir(), 'Documents');
     } else {
+      // 其他 Unix: 根目录
       dir = '/';
     }
   }
@@ -108,6 +113,47 @@ router.get('/browse', (req, res) => {
     });
   } catch (err) {
     res.status(403).json({ error: `无法读取目录: ${err.message}` });
+  }
+});
+
+/**
+ * POST /api/browse/mkdir
+ * 在指定目录下创建新文件夹
+ * Body: { parent: 'xxx', name: 'newFolder' }
+ */
+router.post('/browse/mkdir', (req, res) => {
+  const { parent, name } = req.body;
+
+  if (!name || typeof name !== 'string') {
+    return res.status(400).json({ error: '请输入文件夹名称' });
+  }
+
+  // 安全检查：防止路径遍历攻击
+  const safeName = path.basename(name);
+  if (safeName !== name || name.includes('..') || name.includes('/') || name.includes('\\')) {
+    return res.status(400).json({ error: '文件夹名称不合法' });
+  }
+
+  // 如果没有 parent，使用用户主目录
+  const parentDir = parent || os.homedir();
+
+  // 检查父目录是否存在
+  if (!fs.existsSync(parentDir)) {
+    return res.status(404).json({ error: '父目录不存在' });
+  }
+
+  const newPath = path.join(parentDir, safeName);
+
+  // 检查是否已存在
+  if (fs.existsSync(newPath)) {
+    return res.status(400).json({ error: '文件夹已存在' });
+  }
+
+  try {
+    fs.mkdirSync(newPath);
+    res.json({ success: true, path: newPath, name: safeName });
+  } catch (err) {
+    res.status(500).json({ error: `创建失败: ${err.message}` });
   }
 });
 
